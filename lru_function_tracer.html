@@ -1,0 +1,377 @@
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font-mono,'monospace')}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+.tabs{display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap}
+.tab{padding:6px 14px;font-size:13px;cursor:pointer;border:0.5px solid var(--color-border-secondary);border-radius:var(--border-radius-md);background:transparent;color:var(--color-text-secondary);transition:all .15s}
+.tab.active{background:var(--color-background-secondary);color:var(--color-text-primary);border-color:var(--color-border-primary)}
+.panel{display:none}.panel.active{display:block}
+.step-controls{display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.step-controls button{font-size:12px;padding:4px 12px;cursor:pointer}
+.step-num{font-size:12px;color:var(--color-text-secondary)}
+.code-block{background:var(--color-background-secondary);border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-md);padding:12px 14px;font-size:12px;line-height:1.9;margin-bottom:14px;white-space:pre}
+.code-block .hl{background:var(--color-background-warning);color:var(--color-text-warning);border-radius:3px;padding:0 2px;display:inline-block;width:100%}
+.code-block .dim{color:var(--color-text-tertiary)}
+.viz-area{margin-bottom:14px}
+.viz-label{font-size:11px;color:var(--color-text-tertiary);margin-bottom:6px;letter-spacing:.04em}
+.node-row{display:flex;align-items:center;gap:4px;flex-wrap:nowrap;overflow-x:auto;padding:2px 0}
+.nn{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:62px;height:54px;border:0.5px solid var(--color-border-secondary);border-radius:8px;background:var(--color-background-primary);font-size:11px;flex-shrink:0;transition:all .25s;position:relative;padding:0 6px}
+.nn.sentinel{background:var(--color-background-secondary);border-style:dashed}
+.nn .nk{color:var(--color-text-tertiary);font-size:10px}
+.nn .nv{color:var(--color-text-primary);font-size:15px;font-weight:500}
+.nn.green{border-color:var(--color-border-success);background:var(--color-background-success)}
+.nn.amber{border-color:var(--color-border-warning);background:var(--color-background-warning)}
+.nn.red{border-color:var(--color-border-danger);background:var(--color-background-danger)}
+.nn.purple{border-color:#534AB7;background:#EEEDFE}
+.arr-h{font-size:13px;color:var(--color-text-tertiary);flex-shrink:0;padding:0 1px}
+.explain{font-size:12px;color:var(--color-text-secondary);background:var(--color-background-secondary);border-left:2px solid var(--color-border-secondary);padding:8px 12px;border-radius:0 var(--border-radius-md) var(--border-radius-md) 0;line-height:1.6;margin-bottom:10px}
+.ptr-row{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.ptr-chip{font-size:11px;padding:3px 10px;border-radius:20px;border:0.5px solid var(--color-border-secondary);background:var(--color-background-secondary);color:var(--color-text-secondary)}
+.ptr-chip span{color:var(--color-text-primary);font-weight:500}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:var(--color-text-secondary);margin-bottom:12px}
+.legend-item{display:flex;align-items:center;gap:5px}
+.legend-dot{width:10px;height:10px;border-radius:3px;flex-shrink:0}
+</style>
+
+<h2 class="sr-only">Interactive tracer for the four LRU cache functions: removeNode, insertFront, get, put</h2>
+
+<div class="legend">
+  <div class="legend-item"><div class="legend-dot" style="background:var(--color-background-success);border:0.5px solid var(--color-border-success)"></div>inserted / returned</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--color-background-warning);border:0.5px solid var(--color-border-warning)"></div>currently acting on</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--color-background-danger);border:0.5px solid var(--color-border-danger)"></div>evicted / removed</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#EEEDFE;border:0.5px solid #534AB7"></div>pointer target</div>
+</div>
+
+<div class="tabs" id="tabs">
+  <button class="tab active" onclick="switchTab('removeNode')">removeNode</button>
+  <button class="tab" onclick="switchTab('insertFront')">insertFront</button>
+  <button class="tab" onclick="switchTab('get')">get</button>
+  <button class="tab" onclick="switchTab('put')">put</button>
+</div>
+
+<div id="panel-removeNode" class="panel active"></div>
+<div id="panel-insertFront" class="panel"></div>
+<div id="panel-get" class="panel"></div>
+<div id="panel-put" class="panel"></div>
+
+<script>
+const state = {
+  removeNode: 0,
+  insertFront: 0,
+  get: 0,
+  put: 0,
+  current: 'removeNode'
+};
+
+const defs = {
+  removeNode: {
+    title: 'removeNode(node)',
+    steps: [
+      {
+        lines: [0,1,2,3,4],
+        active: [],
+        explain: 'We want to unlink node B from the list. It sits between A and C. We need to stitch A and C together directly.',
+        list: [{k:'HEAD',sentinel:true},{k:'A',v:'a'},{k:'B',v:'b',color:'amber'},{k:'C',v:'c'},{k:'TAIL',sentinel:true}],
+        ptrs: [{name:'node',val:'B'}]
+      },
+      {
+        lines: [0,1,2,3,4],
+        active: [1],
+        explain: 'node->prev->next = node->next\nnode is B. B->prev is A. So we set A->next = C.\nA now skips over B and points directly to C.',
+        list: [{k:'HEAD',sentinel:true},{k:'A',v:'a',color:'purple'},{k:'B',v:'b',color:'amber'},{k:'C',v:'c',color:'purple'},{k:'TAIL',sentinel:true}],
+        ptrs: [{name:'node->prev',val:'A'},{name:'node->next',val:'C'}],
+        arrow: 'A→C (was A→B)'
+      },
+      {
+        lines: [0,1,2,3,4],
+        active: [2],
+        explain: 'node->next->prev = node->prev\nnode->next is C. So we set C->prev = A.\nC now points back to A, completing the bypass.',
+        list: [{k:'HEAD',sentinel:true},{k:'A',v:'a',color:'purple'},{k:'B',v:'b',color:'amber'},{k:'C',v:'c',color:'purple'},{k:'TAIL',sentinel:true}],
+        ptrs: [{name:'C->prev',val:'A (was B)'}],
+        arrow: 'C←A (was C←B)'
+      },
+      {
+        lines: [0,1,2,3,4],
+        active: [],
+        explain: 'Done. B is fully unlinked. The list is now HEAD ⇄ A ⇄ C ⇄ TAIL. B still exists in memory — the caller decides whether to delete it.',
+        list: [{k:'HEAD',sentinel:true},{k:'A',v:'a'},{k:'C',v:'c'},{k:'TAIL',sentinel:true}],
+        removed: 'B',
+        ptrs: []
+      }
+    ],
+    code: [
+      'void removeNode(Node* node) {',
+      '    node->prev->next = node->next;',
+      '    node->next->prev = node->prev;',
+      '}'
+    ]
+  },
+
+  insertFront: {
+    title: 'insertFront(node)',
+    steps: [
+      {
+        lines: [0,1,2,3,4,5,6],
+        active: [],
+        explain: 'We want to insert node X right after HEAD (the MRU position). Currently HEAD->next is A.',
+        list: [{k:'HEAD',sentinel:true},{k:'A',v:'a'},{k:'TAIL',sentinel:true}],
+        ptrs: [{name:'node',val:'X (new)'},{name:'head->next',val:'A'}]
+      },
+      {
+        lines: [0,1,2,3,4,5,6],
+        active: [1],
+        explain: 'node->next = head->next\nX->next = A. X now knows its right neighbour.',
+        list: [{k:'HEAD',sentinel:true},{k:'X',v:'x',color:'amber'},{k:'A',v:'a',color:'purple'},{k:'TAIL',sentinel:true}],
+        ptrs: [{name:'X->next',val:'A'}]
+      },
+      {
+        lines: [0,1,2,3,4,5,6],
+        active: [2],
+        explain: 'node->prev = head\nX->prev = HEAD. X now knows its left neighbour.',
+        list: [{k:'HEAD',sentinel:true},{k:'X',v:'x',color:'amber'},{k:'A',v:'a',color:'purple'},{k:'TAIL',sentinel:true}],
+        ptrs: [{name:'X->prev',val:'HEAD'}]
+      },
+      {
+        lines: [0,1,2,3,4,5,6],
+        active: [3],
+        explain: 'head->next->prev = node\nhead->next is A. So A->prev = X.\nA now points back to X.',
+        list: [{k:'HEAD',sentinel:true},{k:'X',v:'x',color:'amber'},{k:'A',v:'a',color:'purple'},{k:'TAIL',sentinel:true}],
+        ptrs: [{name:'A->prev',val:'X (was HEAD)'}]
+      },
+      {
+        lines: [0,1,2,3,4,5,6],
+        active: [4],
+        explain: 'head->next = node\nHEAD now points forward to X. All four pointer updates are done.',
+        list: [{k:'HEAD',sentinel:true},{k:'X',v:'x',color:'green'},{k:'A',v:'a'},{k:'TAIL',sentinel:true}],
+        ptrs: [{name:'HEAD->next',val:'X (was A)'}]
+      },
+      {
+        lines: [0,1,2,3,4,5,6],
+        active: [],
+        explain: 'Done. X is at the MRU position: HEAD ⇄ X ⇄ A ⇄ TAIL.\nTook exactly 4 pointer writes — O(1).',
+        list: [{k:'HEAD',sentinel:true},{k:'X',v:'x',color:'green'},{k:'A',v:'a'},{k:'TAIL',sentinel:true}],
+        ptrs: []
+      }
+    ],
+    code: [
+      'void insertFront(Node* node) {',
+      '    node->next = head->next;',
+      '    node->prev = head;',
+      '    head->next->prev = node;',
+      '    head->next = node;',
+      '}'
+    ]
+  },
+
+  get: {
+    title: 'get(key)',
+    steps: [
+      {
+        lines: [0,1,2,3,4,5,6,7,8],
+        active: [],
+        explain: 'Call: get(2). Cache currently holds key=1 (MRU) and key=2 (LRU). Capacity = 2.',
+        list: [{k:'HEAD',sentinel:true},{k:'1',v:'1'},{k:'2',v:'2'},{k:'TAIL',sentinel:true}],
+        ptrs: [],
+        map: [{k:1,pos:'middle'},{k:2,pos:'LRU'}]
+      },
+      {
+        lines: [0,1,2,3,4,5,6,7,8],
+        active: [1],
+        explain: 'cache.find(2) — found! We do NOT return -1. Proceed to move this node.',
+        list: [{k:'HEAD',sentinel:true},{k:'1',v:'1'},{k:'2',v:'2',color:'amber'},{k:'TAIL',sentinel:true}],
+        ptrs: [{name:'cache[2]',val:'node(2,2)'}],
+        map: [{k:1,pos:''},{k:2,pos:'LRU — found!'}]
+      },
+      {
+        lines: [0,1,2,3,4,5,6,7,8],
+        active: [3],
+        explain: 'removeNode(node) — unlink node(2,2) from its current position (tail end).',
+        list: [{k:'HEAD',sentinel:true},{k:'1',v:'1'},{k:'TAIL',sentinel:true}],
+        ptrs: [{name:'node',val:'(2,2) — removed'}],
+        map: [{k:1,pos:''},{k:2,pos:'unlinked'}]
+      },
+      {
+        lines: [0,1,2,3,4,5,6,7,8],
+        active: [4],
+        explain: 'insertFront(node) — put node(2,2) right after HEAD, making it the new MRU.',
+        list: [{k:'HEAD',sentinel:true},{k:'2',v:'2',color:'green'},{k:'1',v:'1'},{k:'TAIL',sentinel:true}],
+        ptrs: [{name:'HEAD->next',val:'node(2,2) — new MRU'}],
+        map: [{k:2,pos:'MRU'},{k:1,pos:'LRU'}]
+      },
+      {
+        lines: [0,1,2,3,4,5,6,7,8],
+        active: [5],
+        explain: 'return node->value → returns 2. The cache map is unchanged; only list order updated.',
+        list: [{k:'HEAD',sentinel:true},{k:'2',v:'2',color:'green'},{k:'1',v:'1'},{k:'TAIL',sentinel:true}],
+        ptrs: [{name:'return',val:'2'}],
+        map: [{k:2,pos:'MRU'},{k:1,pos:'LRU'}],
+        ret: '→ 2'
+      }
+    ],
+    code: [
+      'int get(int key) {',
+      '    if (cache.find(key)==cache.end())',
+      '        return -1;',
+      '    Node* node = cache[key];',
+      '    removeNode(node);',
+      '    insertFront(node);',
+      '    return node->value;',
+      '}'
+    ]
+  },
+
+  put: {
+    title: 'put(key, value)',
+    steps: [
+      {
+        lines: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15],
+        active: [],
+        explain: 'Call: put(3, 3). Cache holds key=2 (MRU) and key=1 (LRU). Capacity = 2 — full.',
+        list: [{k:'HEAD',sentinel:true},{k:'2',v:'2'},{k:'1',v:'1'},{k:'TAIL',sentinel:true}],
+        ptrs: [],
+        map: [{k:2,pos:'MRU'},{k:1,pos:'LRU'}]
+      },
+      {
+        lines: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15],
+        active: [1,2,3,4],
+        explain: 'cache.find(3) — NOT found. Skip the "update existing key" branch.\n(If key=3 already existed, we would delete+free the old node here before re-inserting.)',
+        list: [{k:'HEAD',sentinel:true},{k:'2',v:'2'},{k:'1',v:'1'},{k:'TAIL',sentinel:true}],
+        ptrs: [{name:'key 3',val:'not in cache'}],
+        map: [{k:2,pos:'MRU'},{k:1,pos:'LRU'}]
+      },
+      {
+        lines: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15],
+        active: [5],
+        explain: 'cache.size() == capacity (2 == 2). Cache is full — must evict.',
+        list: [{k:'HEAD',sentinel:true},{k:'2',v:'2'},{k:'1',v:'1',color:'red'},{k:'TAIL',sentinel:true}],
+        ptrs: [{name:'tail->prev',val:'node(1,1) — LRU victim'}],
+        map: [{k:2,pos:'MRU'},{k:1,pos:'LRU — will evict'}]
+      },
+      {
+        lines: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15],
+        active: [6,7,8],
+        explain: 'Eviction:\n1. cache.erase(lru->key) — remove key=1 from the hash map.\n2. removeNode(lru) — unlink node(1,1) from the list.\n3. delete lru — free the memory.',
+        list: [{k:'HEAD',sentinel:true},{k:'2',v:'2'},{k:'TAIL',sentinel:true}],
+        ptrs: [{name:'evicted',val:'node(1,1) — deleted'}],
+        map: [{k:2,pos:'MRU'}]
+      },
+      {
+        lines: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15],
+        active: [9],
+        explain: 'new Node(3, 3) — allocate a fresh node on the heap for key=3, value=3.',
+        list: [{k:'HEAD',sentinel:true},{k:'2',v:'2'},{k:'TAIL',sentinel:true}],
+        ptrs: [{name:'newNode',val:'node(3,3) — just allocated'}],
+        map: [{k:2,pos:'MRU'}]
+      },
+      {
+        lines: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15],
+        active: [10],
+        explain: 'insertFront(newNode) — place node(3,3) at the MRU end of the list.',
+        list: [{k:'HEAD',sentinel:true},{k:'3',v:'3',color:'green'},{k:'2',v:'2'},{k:'TAIL',sentinel:true}],
+        ptrs: [{name:'HEAD->next',val:'node(3,3)'}],
+        map: [{k:3,pos:'MRU (new)'},{k:2,pos:'LRU'}]
+      },
+      {
+        lines: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15],
+        active: [11],
+        explain: 'cache[3] = newNode — register node(3,3) in the hash map so future get/put calls can find it in O(1).',
+        list: [{k:'HEAD',sentinel:true},{k:'3',v:'3',color:'green'},{k:'2',v:'2'},{k:'TAIL',sentinel:true}],
+        ptrs: [{name:'cache[3]',val:'→ node(3,3)'}],
+        map: [{k:3,pos:'MRU'},{k:2,pos:'LRU'}]
+      }
+    ],
+    code: [
+      'void put(int key, int value) {',
+      '    if (cache.find(key)!=cache.end()) {',
+      '        Node* node = cache[key];',
+      '        removeNode(node);',
+      '        cache.erase(key);',
+      '        delete node;',
+      '    }',
+      '    if (cache.size()==capacity) {',
+      '        Node* lru = tail->prev;',
+      '        cache.erase(lru->key);',
+      '        removeNode(lru);',
+      '        delete lru;',
+      '    }',
+      '    Node* n = new Node(key,value);',
+      '    insertFront(n);',
+      '    cache[key] = n;',
+      '}'
+    ]
+  }
+};
+
+function switchTab(name) {
+  state.current = name;
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.textContent.trim() === name));
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-'+name));
+  renderPanel(name);
+}
+
+function renderPanel(name) {
+  const def = defs[name];
+  const s = def.steps[state[name]];
+  const panel = document.getElementById('panel-' + name);
+  const total = def.steps.length - 1;
+
+  let codeHtml = def.code.map((line, i) => {
+    const pad = '  '.repeat((line.match(/^\s+/) || [''])[0].length / 4);
+    if (s.active && s.active.includes(i)) return `<span class="hl">${line}</span>`;
+    return `<span class="dim">${line}</span>`;
+  }).join('\n');
+
+  let listHtml = '<div class="node-row">';
+  s.list.forEach((n, i) => {
+    if (i > 0) listHtml += '<span class="arr-h">⇄</span>';
+    listHtml += `<div class="nn ${n.sentinel?'sentinel':''} ${n.color||''}">`;
+    if (!n.sentinel) listHtml += `<span class="nk">k=${n.k}</span>`;
+    if (n.v !== undefined) listHtml += `<span class="nv">${n.v}</span>`;
+    if (n.sentinel) listHtml += `<span class="nk">${n.k}</span>`;
+    listHtml += '</div>';
+  });
+  listHtml += '</div>';
+
+  let ptrsHtml = '';
+  if (s.ptrs && s.ptrs.length) {
+    ptrsHtml = '<div class="ptr-row">' + s.ptrs.map(p =>
+      `<div class="ptr-chip">${p.name} = <span>${p.val}</span></div>`
+    ).join('') + '</div>';
+  }
+
+  let mapHtml = '';
+  if (s.map && s.map.length) {
+    mapHtml = `<div class="viz-label">HASH MAP</div><div class="ptr-row">` +
+      s.map.map(m => `<div class="ptr-chip">cache[${m.k}] <span>${m.pos||'present'}</span></div>`).join('') +
+      '</div>';
+  }
+
+  let retHtml = s.ret ? `<div style="font-size:13px;font-weight:500;color:var(--color-text-success);margin-bottom:10px">${s.ret}</div>` : '';
+
+  panel.innerHTML = `
+    <div class="step-controls">
+      <button onclick="stepFn('${name}',-1)" ${state[name]===0?'disabled':''}>← Prev</button>
+      <button onclick="stepFn('${name}',1)" ${state[name]===total?'disabled':''}>Next →</button>
+      <span class="step-num">Step ${state[name]} / ${total}</span>
+    </div>
+    <div class="code-block">${codeHtml}</div>
+    <div class="explain">${s.explain}</div>
+    ${retHtml}
+    <div class="viz-area">
+      <div class="viz-label">LINKED LIST (HEAD = MRU side, TAIL = LRU side)</div>
+      ${listHtml}
+    </div>
+    ${ptrsHtml}
+    ${mapHtml}
+  `;
+}
+
+function stepFn(name, dir) {
+  const max = defs[name].steps.length - 1;
+  state[name] = Math.max(0, Math.min(max, state[name] + dir));
+  renderPanel(name);
+}
+
+renderPanel('removeNode');
+</script>
